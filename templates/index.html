@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meeting Notes Tool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: { DEFAULT: '#1A2B4A', light: '#2E6DA4', bg: '#EAF1FB' },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    * { font-family: 'Inter', system-ui, sans-serif; }
+
+    .fade-in { animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+    .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    textarea { resize: none; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+    .tag { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium; }
+    .action-row:nth-child(even) { background: #f0fdf4; }
+
+    .glow { box-shadow: 0 0 0 3px rgba(46,109,164,0.15); }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+<!-- Header -->
+<header class="bg-primary text-white shadow-lg sticky top-0 z-50">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 bg-primary-light rounded-lg flex items-center justify-center">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-lg font-semibold leading-none">Meeting Notes Tool</h1>
+        <p class="text-xs text-blue-200 mt-0.5">KI-gestützte Protokollerstellung</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <!-- Gemini Status -->
+      <div id="gemini-status" class="flex items-center gap-2 text-sm">
+        <div id="status-dot" class="w-2 h-2 rounded-full bg-gray-400"></div>
+        <span id="status-text" class="text-blue-200 text-xs">Prüfe API-Key...</span>
+      </div>
+      <!-- Modell-Auswahl -->
+      <select id="model-select"
+        class="text-sm bg-white/10 border border-white/20 text-white rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-white/30">
+        <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-6 py-8">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[calc(100vh-140px)]">
+
+    <!-- Linke Spalte: Eingabe -->
+    <div class="flex flex-col gap-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col flex-1 overflow-hidden">
+        <!-- Eingabe-Header -->
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h2 class="font-semibold text-slate-800">Meeting-Notizen</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Rohe Notizen einfügen oder Datei hochladen</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="cursor-pointer">
+              <input type="file" id="file-input" accept=".txt,.md" class="hidden" />
+              <span class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600
+                border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                </svg>
+                Datei laden
+              </span>
+            </label>
+            <button id="clear-btn"
+              class="px-3 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-700
+              hover:bg-slate-50 rounded-lg border border-slate-200 transition-colors">
+              Leeren
+            </button>
+          </div>
+        </div>
+
+        <!-- Textarea -->
+        <div class="flex-1 relative">
+          <textarea id="notes-input"
+            class="w-full h-full p-5 text-sm text-slate-700 placeholder-slate-300
+            focus:outline-none focus:ring-0 border-0 leading-relaxed bg-white"
+            placeholder="Meeting: Produktplanung Q3&#10;Datum: 12.06.2026&#10;Teilnehmer: Anna, Max, Julia&#10;&#10;Besprochene Punkte:&#10;- Feature X wurde genehmigt&#10;- Launch-Datum: 30.06.&#10;&#10;Aufgaben:&#10;- Max: Design-Review bis 15.06.&#10;..."></textarea>
+          <div id="char-count" class="absolute bottom-3 right-4 text-xs text-slate-300">0 Zeichen</div>
+        </div>
+
+        <!-- Prozess-Button -->
+        <div class="px-5 py-4 border-t border-slate-100 bg-slate-50/50">
+          <button id="process-btn"
+            class="w-full py-3 bg-primary hover:bg-primary-light text-white font-semibold rounded-xl
+            transition-all duration-200 flex items-center justify-center gap-2 shadow-sm
+            hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
+            <svg id="btn-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+            </svg>
+            <span id="btn-text">Mit KI verarbeiten</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Beispiel-Button -->
+      <button id="example-btn"
+        class="text-xs text-slate-400 hover:text-primary-light text-center transition-colors py-1">
+        Beispiel-Notizen laden →
+      </button>
+    </div>
+
+    <!-- Rechte Spalte: Ergebnis -->
+    <div class="flex flex-col gap-4">
+
+      <!-- Leerer Zustand -->
+      <div id="empty-state" class="flex-1 bg-white rounded-2xl border border-slate-200 border-dashed
+        flex flex-col items-center justify-center text-center p-10">
+        <div class="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mb-4">
+          <svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+        </div>
+        <h3 class="font-medium text-slate-500 mb-1">Kein Protokoll vorhanden</h3>
+        <p class="text-sm text-slate-400">Notizen eingeben und auf "Mit KI verarbeiten" klicken</p>
+      </div>
+
+      <!-- Ergebnis-Karte (hidden bis Verarbeitung) -->
+      <div id="result-card" class="hidden flex-col gap-4 flex-1 overflow-y-auto fade-in">
+
+        <!-- Protokoll-Header -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-primary px-6 py-5">
+            <h2 id="res-titel" class="text-xl font-bold text-white"></h2>
+            <div class="flex flex-wrap gap-3 mt-2">
+              <span id="res-datum" class="tag bg-white/20 text-white"></span>
+              <span id="res-uhrzeit" class="tag bg-white/20 text-white"></span>
+              <span id="res-ort" class="tag bg-white/20 text-white"></span>
+            </div>
+          </div>
+
+          <!-- Teilnehmer -->
+          <div class="px-6 py-4 border-b border-slate-100">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Teilnehmer</p>
+            <div id="res-teilnehmer" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Zusammenfassung -->
+          <div id="res-zusammenfassung-wrap" class="px-6 py-4 bg-primary-bg/40 border-b border-slate-100">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Zusammenfassung</p>
+            <p id="res-zusammenfassung" class="text-sm text-slate-600 leading-relaxed italic"></p>
+          </div>
+        </div>
+
+        <!-- Tagesordnung -->
+        <div id="res-tagesordnung-wrap"
+          class="bg-white rounded-2xl shadow-sm border border-slate-200 px-6 py-5">
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Tagesordnung</p>
+          <div id="res-tagesordnung" class="space-y-2"></div>
+        </div>
+
+        <!-- Beschlüsse -->
+        <div id="res-beschluesse-wrap"
+          class="bg-white rounded-2xl shadow-sm border border-slate-200 px-6 py-5">
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Beschlüsse</p>
+          <div id="res-beschluesse" class="space-y-2"></div>
+        </div>
+
+        <!-- Aktionspunkte -->
+        <div id="res-aktionen-wrap"
+          class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Aktionspunkte</p>
+          </div>
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-xs text-slate-500 uppercase tracking-wide">
+                <th class="px-6 py-3 text-left font-medium">Aufgabe</th>
+                <th class="px-4 py-3 text-left font-medium">Verantwortlich</th>
+                <th class="px-4 py-3 text-left font-medium">Frist</th>
+              </tr>
+            </thead>
+            <tbody id="res-aktionen" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- Nächstes Meeting + Download -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 px-6 py-5">
+          <div id="res-naechstes-wrap" class="mb-4 hidden">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Nächstes Meeting</p>
+            <p id="res-naechstes" class="text-sm font-medium text-primary-light"></p>
+          </div>
+
+          <button id="download-btn"
+            class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold
+            rounded-xl transition-all duration-200 flex items-center justify-center gap-2 shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            PDF herunterladen
+          </button>
+        </div>
+
+        <div class="h-4"></div>
+      </div>
+
+      <!-- Lade-Overlay -->
+      <div id="loading-state" class="hidden flex-1 bg-white rounded-2xl border border-slate-200
+        flex flex-col items-center justify-center text-center p-10">
+        <div class="w-14 h-14 border-4 border-primary-bg border-t-primary-light rounded-full spin mb-5"></div>
+        <h3 class="font-semibold text-slate-700 mb-1">KI verarbeitet Notizen...</h3>
+        <p class="text-sm text-slate-400" id="loading-hint">Das kann je nach Modell 15–60 Sekunden dauern.</p>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<script>
+const EXAMPLE = `Meeting: Q2 Projektplanung - Produktentwicklung
+Datum: 12.06.2026
+Uhrzeit: 09:30 bis 11:00
+Ort: Zoom
+
+Dabei: Markus Weber, Sandra Klein, Patrick Hoffmann, Julia Braun
+Fehlt: Stefan Lange (krank)
+
+Wir haben zuerst den aktuellen Stand des neuen Features besprochen. Patrick hat präsentiert, dass 80% der Backend-Arbeit fertig sind, aber das Frontend noch hinterherhinkt. Sandra meinte, sie braucht noch eine Woche für die UI-Komponenten.
+
+Dann haben wir das Budget für Q3 angeschaut. Markus hat erklärt, dass wir 15% unter Budget sind und den Spielraum für externe Testing-Hilfe nutzen könnten.
+
+Beschlüsse:
+- Das Release-Datum wird auf den 30. Juni verschoben (war 20. Juni)
+- Wir holen einen externen UX-Tester für 2 Tage ins Haus
+- Wöchentliche Status-Updates per E-Mail an alle Stakeholder
+
+Aufgaben:
+- Sandra: Frontend fertigstellen bis 20.06.
+- Patrick: API-Dokumentation schreiben bis 18.06.
+- Markus: Angebot für externen Tester einholen bis 15.06.
+- Julia: Template für Status-Update-Mails erstellen bis 14.06.
+
+Nächstes Meeting: 19.06.2026 um 09:30 Uhr (Zoom)
+
+Notizen: Markus hat darauf hingewiesen, dass die Serverkosten gestiegen sind.`;
+
+let currentData = null;
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  checkOllama();
+  loadModels();
+  setupListeners();
+});
+
+function setupListeners() {
+  const notesInput = document.getElementById('notes-input');
+  const charCount = document.getElementById('char-count');
+  notesInput.addEventListener('input', () => {
+    charCount.textContent = notesInput.value.length.toLocaleString('de') + ' Zeichen';
+  });
+
+  document.getElementById('clear-btn').addEventListener('click', () => {
+    notesInput.value = '';
+    charCount.textContent = '0 Zeichen';
+  });
+
+  document.getElementById('example-btn').addEventListener('click', () => {
+    notesInput.value = EXAMPLE;
+    charCount.textContent = EXAMPLE.length.toLocaleString('de') + ' Zeichen';
+    notesInput.focus();
+  });
+
+  document.getElementById('file-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      notesInput.value = ev.target.result;
+      charCount.textContent = ev.target.result.length.toLocaleString('de') + ' Zeichen';
+    };
+    reader.readAsText(file, 'UTF-8');
+  });
+
+  document.getElementById('process-btn').addEventListener('click', processNotes);
+  document.getElementById('download-btn').addEventListener('click', downloadPDF);
+}
+
+// ── Gemini Status ─────────────────────────────────────────────────────────────
+async function checkOllama() {
+  await loadModels();
+}
+
+async function loadModels() {
+  const dot = document.getElementById('status-dot');
+  const text = document.getElementById('status-text');
+  const select = document.getElementById('model-select');
+  try {
+    const resp = await fetch('/api/models');
+    const json = await resp.json();
+    if (json.has_key) {
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      text.textContent = 'Gemini bereit';
+      text.className = 'text-emerald-300 text-xs';
+    } else {
+      dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      text.textContent = 'API-Key fehlt';
+      text.className = 'text-amber-300 text-xs';
+    }
+    if (json.models && json.models.length > 0) {
+      select.innerHTML = json.models.map(m =>
+        `<option value="${m}">${m}</option>`
+      ).join('');
+    }
+  } catch {
+    dot.className = 'w-2 h-2 rounded-full bg-red-400';
+    text.textContent = 'Server offline';
+    text.className = 'text-red-300 text-xs';
+  }
+}
+
+// ── Verarbeitung ──────────────────────────────────────────────────────────────
+async function processNotes() {
+  const notes = document.getElementById('notes-input').value.trim();
+  const model = document.getElementById('model-select').value;
+
+  if (!notes) {
+    shakeElement(document.getElementById('notes-input'));
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const resp = await fetch('/api/process', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notes, model }),
+    });
+    const json = await resp.json();
+
+    if (!resp.ok) {
+      if (resp.status === 401) {
+        alert('Gemini API-Key fehlt!\n\nSetze ihn in PowerShell:\n$env:GEMINI_API_KEY = "dein-key"\n\nKey erstellen: https://aistudio.google.com/apikey');
+      } else {
+        alert('Fehler: ' + (json.error || 'Unbekannter Fehler'));
+      }
+      return;
+    }
+
+    currentData = json.data;
+    renderResult(currentData);
+  } catch (e) {
+    alert('Verbindungsfehler: ' + e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function setLoading(loading) {
+  const btn = document.getElementById('process-btn');
+  const icon = document.getElementById('btn-icon');
+  const text = document.getElementById('btn-text');
+  const empty = document.getElementById('empty-state');
+  const result = document.getElementById('result-card');
+  const loadingEl = document.getElementById('loading-state');
+
+  btn.disabled = loading;
+
+  if (loading) {
+    icon.className = 'w-5 h-5 spin';
+    text.textContent = 'Verarbeite...';
+    empty.classList.add('hidden');
+    result.classList.add('hidden');
+    loadingEl.classList.remove('hidden');
+    loadingEl.classList.add('flex');
+  } else {
+    icon.className = 'w-5 h-5';
+    text.textContent = 'Mit KI verarbeiten';
+    loadingEl.classList.add('hidden');
+    loadingEl.classList.remove('flex');
+  }
+}
+
+// ── Ergebnis rendern ──────────────────────────────────────────────────────────
+function renderResult(data) {
+  // Titel & Meta
+  setText('res-titel', data.titel || 'Meeting-Protokoll');
+  setTag('res-datum', data.datum, '📅');
+  setTag('res-uhrzeit', data.uhrzeit, '🕐');
+  setTag('res-ort', data.ort, '📍');
+
+  // Teilnehmer
+  const tnEl = document.getElementById('res-teilnehmer');
+  const tn = data.teilnehmer || [];
+  tnEl.innerHTML = tn.map(n =>
+    `<span class="tag bg-primary-bg text-primary font-medium">${n}</span>`
+  ).join('');
+  if ((data.abwesend || []).length > 0) {
+    tnEl.innerHTML += data.abwesend.map(n =>
+      `<span class="tag bg-slate-100 text-slate-400 line-through">${n}</span>`
+    ).join('');
+  }
+
+  // Zusammenfassung
+  const zf = data.zusammenfassung || '';
+  toggleSection('res-zusammenfassung-wrap', !!zf);
+  setText('res-zusammenfassung', zf);
+
+  // Tagesordnung
+  const tos = data.tagesordnung || [];
+  toggleSection('res-tagesordnung-wrap', tos.length > 0);
+  const toEl = document.getElementById('res-tagesordnung');
+  toEl.innerHTML = tos.map((t, i) => `
+    <div class="flex gap-3">
+      <span class="flex-shrink-0 w-6 h-6 rounded-full bg-primary-bg text-primary text-xs
+        flex items-center justify-center font-bold">${i+1}</span>
+      <div>
+        <span class="font-medium text-slate-700">${t.punkt || ''}</span>
+        ${t.beschreibung ? `<span class="text-slate-500"> – ${t.beschreibung}</span>` : ''}
+      </div>
+    </div>
+  `).join('');
+
+  // Beschlüsse
+  const besch = data.beschluesse || [];
+  toggleSection('res-beschluesse-wrap', besch.length > 0);
+  document.getElementById('res-beschluesse').innerHTML = besch.map(b => `
+    <div class="flex gap-2 items-start">
+      <svg class="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+      </svg>
+      <span class="text-sm text-slate-700">${b}</span>
+    </div>
+  `).join('');
+
+  // Aktionspunkte
+  const aps = data.aktionspunkte || [];
+  toggleSection('res-aktionen-wrap', aps.length > 0);
+  document.getElementById('res-aktionen').innerHTML = aps.map(ap => `
+    <tr class="action-row hover:bg-slate-50 transition-colors">
+      <td class="px-6 py-3 font-medium text-emerald-700">${ap.aufgabe || ''}</td>
+      <td class="px-4 py-3 text-slate-600">${ap.verantwortlich || '—'}</td>
+      <td class="px-4 py-3">
+        <span class="tag bg-amber-50 text-amber-700 border border-amber-200">${ap.frist || 'offen'}</span>
+      </td>
+    </tr>
+  `).join('');
+
+  // Nächstes Meeting
+  const naechstes = data.naechstes_meeting || '';
+  const naWrap = document.getElementById('res-naechstes-wrap');
+  if (naechstes) {
+    naWrap.classList.remove('hidden');
+    setText('res-naechstes', '📅 ' + naechstes);
+  } else {
+    naWrap.classList.add('hidden');
+  }
+
+  // Anzeigen
+  document.getElementById('result-card').classList.remove('hidden');
+  document.getElementById('result-card').classList.add('flex');
+  document.getElementById('empty-state').classList.add('hidden');
+}
+
+// ── PDF Download ──────────────────────────────────────────────────────────────
+async function downloadPDF() {
+  if (!currentData) return;
+  const btn = document.getElementById('download-btn');
+  btn.disabled = true;
+  btn.innerHTML = `
+    <div class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full spin"></div>
+    <span>PDF wird erstellt...</span>`;
+
+  try {
+    const resp = await fetch('/api/pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: currentData }),
+    });
+
+    if (!resp.ok) {
+      const json = await resp.json();
+      alert('Fehler: ' + (json.error || 'Unbekannter Fehler'));
+      return;
+    }
+
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const cd = resp.headers.get('Content-Disposition') || '';
+    const match = cd.match(/filename="?([^"]+)"?/);
+    a.download = match ? match[1] : 'protokoll.pdf';
+    a.href = url;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    alert('Fehler beim PDF-Download: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+      </svg>
+      PDF herunterladen`;
+  }
+}
+
+// ── Hilfsfunktionen ───────────────────────────────────────────────────────────
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val || '';
+}
+
+function setTag(id, val, icon = '') {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (val) {
+    el.textContent = icon ? icon + ' ' + val : val;
+    el.classList.remove('hidden');
+  } else {
+    el.classList.add('hidden');
+  }
+}
+
+function toggleSection(id, show) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('hidden', !show);
+}
+
+function shakeElement(el) {
+  el.classList.add('glow');
+  el.style.border = '2px solid #ef4444';
+  setTimeout(() => {
+    el.classList.remove('glow');
+    el.style.border = '';
+  }, 1500);
+}
+</script>
+</body>
+</html>

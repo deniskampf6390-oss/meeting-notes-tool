@@ -1,0 +1,26 @@
+Meeting: Q2 Projektplanung - Produktentwicklung
+Datum: 12.06.2026
+Uhrzeit: 09:30 bis 11:00
+Ort: Zoom
+
+Dabei: Markus Weber, Sandra Klein, Patrick Hoffmann, Julia Braun
+Fehlt: Stefan Lange (krank)
+
+Wir haben zuerst den aktuellen Stand des neuen Features besprochen. Patrick hat präsentiert, dass 80% der Backend-Arbeit fertig sind, aber das Frontend noch hinterherhinkt. Sandra meinte, sie braucht noch eine Woche für die UI-Komponenten.
+
+Dann haben wir das Budget für Q3 angeschaut. Markus hat erklärt, dass wir 15% unter Budget sind und den Spielraum für externe Testing-Hilfe nutzen könnten.
+
+Beschlüsse:
+- Das Release-Datum wird auf den 30. Juni verschoben (war 20. Juni)
+- Wir holen einen externen UX-Tester für 2 Tage ins Haus
+- Wöchentliche Status-Updates per E-Mail an alle Stakeholder
+
+Aufgaben:
+- Sandra: Frontend fertigstellen bis 20.06.
+- Patrick: API-Dokumentation schreiben bis 18.06.
+- Markus: Angebot für externen Tester einholen bis 15.06.
+- Julia: Template für Status-Update-Mails erstellen bis 14.06.
+
+Nächstes Meeting: 19.06.2026 um 09:30 Uhr (Zoom)
+
+Notizen: Markus hat darauf hingewiesen, dass die Serverkosten gestiegen sind und wir das im nächsten Budget-Review berücksichtigen müssen.
