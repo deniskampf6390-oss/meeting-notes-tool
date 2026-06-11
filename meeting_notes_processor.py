@@ -483,7 +483,7 @@ def build_pdf(data: dict, output_path: str):
 # ─── Main ─────────────────────────────────────────────────────────────────────
 def main():
     parser = argparse.ArgumentParser(
-        description="Meeting-Notizen mit Ollama aufbereiten und als PDF exportieren"
+        description="Meeting-Notizen mit Gemini aufbereiten und als PDF exportieren"
     )
     parser.add_argument("input", help="Textdatei mit Meeting-Notizen (oder '-' für stdin)")
     parser.add_argument("--model", default="gemini-2.0-flash", help="Gemini-Modell (Standard: gemini-2.0-flash)")
